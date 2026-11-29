@@ -24,7 +24,7 @@ services:
         condition: service_healthy
 
   db:
-    image: ${SYSTEM_TEST_POSTGRES_IMAGE:-postgres:17-alpine}
+    image: ${SYSTEM_TEST_POSTGRES_IMAGE:-postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73}
     environment:
       POSTGRES_DB: app
       POSTGRES_USER: app
@@ -36,7 +36,7 @@ services:
       retries: 12
 
   cache:
-    image: ${SYSTEM_TEST_VALKEY_IMAGE:-valkey/valkey:7-alpine}
+    image: ${SYSTEM_TEST_VALKEY_IMAGE:-valkey/valkey:7-alpine@sha256:3056ae42eccb4cf4ef5e5a403a68f6dbd8038774456086c152961bb79a467c6d}
     healthcheck:
       test: ["CMD", "valkey-cli", "ping"]
       interval: 5s
