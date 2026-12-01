@@ -7,6 +7,13 @@
 * enforce zero-warning reusable CI gates for Node, Nix, Python, and JVM workflows
 * fail Gradle warnings and deprecations while making JVM lint static-only by default
 
+## [0.51.2](https://github.com/JorisJonkers-dev/github-workflows/compare/v0.51.1...v0.51.2) (2026-12-01)
+
+
+### Bug Fixes
+
+* **publish-fragment:** retry the cosign download by installing with cosign-installer v4.1.4 ([#264](https://github.com/JorisJonkers-dev/github-workflows/issues/264)) ([a2e5a34](https://github.com/JorisJonkers-dev/github-workflows/commit/a2e5a347dffbe51148333f68b8e38bc3e687ee62))
+
 ## [0.51.1](https://github.com/JorisJonkers-dev/github-workflows/compare/v0.51.0...v0.51.1) (2026-11-28)
 
 
