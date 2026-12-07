@@ -60,7 +60,7 @@ jobs:
           persist-credentials: false
 
       # Pull-request only, so it reads the default branch's mise cache and never saves its own.
-      - uses: jdx/mise-action@f5be966e4a917d54244728e6a5fdcd1d93a35e6c # v5.2.6
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
           cache_save: false
       - uses: ./.github-workflows/actions/setup-package-proxy
