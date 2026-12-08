@@ -7,6 +7,13 @@
 * enforce zero-warning reusable CI gates for Node, Nix, Python, and JVM workflows
 * fail Gradle warnings and deprecations while making JVM lint static-only by default
 
+## [0.52.0](https://github.com/JorisJonkers-dev/github-workflows/compare/v0.51.2...v0.52.0) (2026-12-08)
+
+
+### Features
+
+* **pr-title:** allow repository-specific commit types with --extra-types ([#267](https://github.com/JorisJonkers-dev/github-workflows/issues/267)) ([1f1ddb3](https://github.com/JorisJonkers-dev/github-workflows/commit/1f1ddb3ff32f136bb2f63afa12032804ade561ee))
+
 ## [0.51.2](https://github.com/JorisJonkers-dev/github-workflows/compare/v0.51.1...v0.51.2) (2026-12-01)
 
 
