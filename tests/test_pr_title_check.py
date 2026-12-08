@@ -142,5 +142,38 @@ class RunningTheCommand(unittest.TestCase):
         self.assertEqual(raised.exception.code, 2)
 
 
+class AllowingExtraTypes(unittest.TestCase):
+    def test_an_extra_type_is_conventional_only_when_allowed(self) -> None:
+        self.assertIsNotNone(failure_reason("upstream(ai): the actor update native"))
+        self.assertIsNone(failure_reason("upstream(ai): the actor update native", ("upstream",)))
+        self.assertIsNone(failure_reason("upstream: the actor update native", ("upstream",)))
+
+    def test_the_standard_types_still_pass_beside_an_extra_one(self) -> None:
+        self.assertIsNone(failure_reason("fix(ci): x", ("upstream",)))
+        self.assertIsNotNone(failure_reason("Add x", ("upstream",)))
+
+    def test_the_reason_lists_the_extra_type(self) -> None:
+        reason = failure_reason("Add x", ("upstream",))
+        assert reason is not None
+        self.assertIn("revert, upstream", reason)
+
+    def test_commits_in_a_range_are_checked_with_the_extra_types(self) -> None:
+        messages = ["upstream(ai): the actor update native\n\nUpstream-Commit: " + "a" * 40]
+        self.assertEqual(check("chore(sync): replay", "", messages, ("upstream",)), [])
+        self.assertEqual(len(check("chore(sync): replay", "", messages)), 1)
+
+    def test_the_command_takes_a_comma_list(self) -> None:
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(main(["--title", "upstream: x", "--extra-types", "upstream, sync"]), 0)
+            self.assertEqual(main(["--title", "sync: x", "--extra-types", "upstream,sync"]), 0)
+            self.assertEqual(main(["--title", "upstream: x"]), 1)
+
+    def test_an_extra_type_that_is_not_a_word_is_a_usage_error(self) -> None:
+        with redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as raised:
+                main(["--title", "feat: x", "--extra-types", "up|stream"])
+        self.assertEqual(raised.exception.code, 2)
+
+
 if __name__ == "__main__":
     unittest.main()
