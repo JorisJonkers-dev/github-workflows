@@ -7,6 +7,18 @@
 * enforce zero-warning reusable CI gates for Node, Nix, Python, and JVM workflows
 * fail Gradle warnings and deprecations while making JVM lint static-only by default
 
+## [1.1.0](https://github.com/JorisJonkers-dev/github-workflows/compare/v1.0.0...v1.1.0) (2026-12-10)
+
+
+### Features
+
+* reusable Rust CI with a main-only cache, gated Windows and macOS jobs, and cargo shear ([#272](https://github.com/JorisJonkers-dev/github-workflows/issues/272)) ([c6ca644](https://github.com/JorisJonkers-dev/github-workflows/commit/c6ca644ef5bcacce33e417812771a46bfb413b0a))
+
+
+### Bug Fixes
+
+* **add-to-project:** accept the package proxy secret callers pass ([#273](https://github.com/JorisJonkers-dev/github-workflows/issues/273)) ([e7523de](https://github.com/JorisJonkers-dev/github-workflows/commit/e7523deff459443c5e901d509f387cc23b7894e0))
+
 ## [1.0.0](https://github.com/JorisJonkers-dev/github-workflows/compare/v0.52.0...v1.0.0) (2026-12-10)
 
 
