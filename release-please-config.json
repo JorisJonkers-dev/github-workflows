@@ -72,6 +72,10 @@
         },
         {
           "type": "generic",
+          "path": ".github/workflows/renovate-relock.yml"
+        },
+        {
+          "type": "generic",
           "path": ".github/workflows/retrigger-missing-checks.yml"
         }
       ]

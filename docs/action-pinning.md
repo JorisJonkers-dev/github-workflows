@@ -4,10 +4,11 @@ All third-party GitHub Actions are referenced by SHA digest (not tag), enforced 
 renovate.json `pinDigests: true` globally. The weekly "github-actions pinned digests"
 PR updates these automatically every Monday before 9 am.
 
-`JorisJonkers-dev/github-workflows` is our own reusable workflow repo; it uses semver
-tags (e.g. `@v1.2.3`) and is **not** digest-pinned — the semver tag IS the integrity
-signal because the repo is org-controlled. Renovate updates it when a new semver tag
-is published, without digest-pinning.
+`JorisJonkers-dev/github-workflows` is our own reusable workflow repo. Consumers call it
+at its major tag (`@v1`), which every release moves to itself, and it is **not**
+digest-pinned: the repository is org-controlled, and a digest would turn every release back
+into a bump pull request in each consumer. Renovate only proposes the next major (`@v2`),
+which a breaking change starts (VERSIONING.md, "The major tag of github-workflows").
 
 `gitleaks` and `trufflehog` are installed in `actions/leak-scan/action.yml` from
 pinned release download URLs, verified with `sha256sum`.

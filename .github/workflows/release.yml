@@ -4,9 +4,9 @@
 # and, when merged, creates a vX.Y.Z git tag + GitHub Release and bumps the
 # version manifest.
 #
-# This gives every repo an explicit, immutable version. Consumers pin exact
-# versions (see VERSIONING.md); nothing deploys or resolves from a moving
-# branch.
+# Every release also moves its major tag (v1), which is what consumers call, so
+# a change that keeps the interface reaches every repository without a pull
+# request in each (see VERSIONING.md). The vX.Y.Z tags stay immutable.
 name: Release
 
 on:
@@ -41,3 +41,34 @@ jobs:
           token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+  # Consumers call this repository at its major tag (`@v1`), so a release that keeps the
+  # interface reaches every repository at once, without a pull request in each. The tag moves to
+  # every release of its major; a breaking change (`feat!:`) releases the next major, which
+  # Renovate proposes as a major update in each repository that calls this one.
+  major-tag:
+    name: Move the major tag
+    needs: release-please
+    if: ${{ needs.release-please.outputs.release_created == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Point the major tag at the release
+        env:
+          TAG_NAME: ${{ needs.release-please.outputs.tag_name }}
+        run: |
+          set -euo pipefail
+          major="${TAG_NAME%%.*}"
+          case "$major" in
+            v0) echo "Pre-1.0 releases have no major tag."; exit 0 ;;
+            v[1-9]*) ;;
+            *) echo "::error::$TAG_NAME is not a vX.Y.Z tag"; exit 1 ;;
+          esac
+          git tag --force "$major" "${TAG_NAME}^{commit}"
+          git push --force origin "refs/tags/${major}"
+          echo "$major now points at $TAG_NAME"
