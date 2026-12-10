@@ -7,6 +7,22 @@
 * enforce zero-warning reusable CI gates for Node, Nix, Python, and JVM workflows
 * fail Gradle warnings and deprecations while making JVM lint static-only by default
 
+## [1.0.0](https://github.com/JorisJonkers-dev/github-workflows/compare/v0.52.0...v1.0.0) (2026-12-10)
+
+
+### ⚠ BREAKING CHANGES
+
+* call github-workflows at its major tag, and relock Renovate vulnerability fixes ([#269](https://github.com/JorisJonkers-dev/github-workflows/issues/269))
+
+### Features
+
+* call github-workflows at its major tag, and relock Renovate vulnerability fixes ([#269](https://github.com/JorisJonkers-dev/github-workflows/issues/269)) ([9fb2549](https://github.com/JorisJonkers-dev/github-workflows/commit/9fb2549ae61c4cb610db55543624ad18b1e8a3b3))
+
+
+### Miscellaneous Chores
+
+* release 1.0.0 ([#271](https://github.com/JorisJonkers-dev/github-workflows/issues/271)) ([9ee3b8c](https://github.com/JorisJonkers-dev/github-workflows/commit/9ee3b8c6227a68ae8747dfc06b5f6fb8afd2e684))
+
 ## [0.52.0](https://github.com/JorisJonkers-dev/github-workflows/compare/v0.51.2...v0.52.0) (2026-12-08)
 
 
