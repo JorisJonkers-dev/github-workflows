@@ -41,10 +41,13 @@ permissions:
 jobs:
   relock:
     uses: JorisJonkers-dev/github-workflows/.github/workflows/renovate-relock.yml@v1
-    secrets: inherit
+    secrets:
+      PACKAGES_PROXY_TOKEN: ${{ secrets.PACKAGES_PROXY_TOKEN }}
+      RELEASE_APP_ID: ${{ secrets.RELEASE_APP_ID }}
+      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 ```
 
-`secrets: inherit` passes `PACKAGES_PROXY_TOKEN`, `RELEASE_APP_ID` and `RELEASE_APP_PRIVATE_KEY`.
+The secrets are named rather than inherited, which zizmor's `secrets-inherit` audit asks for.
 The job runs only on a pull request Renovate opened from a branch of the repository, and does
 nothing when the lock is already in order, including on its own push.
 
