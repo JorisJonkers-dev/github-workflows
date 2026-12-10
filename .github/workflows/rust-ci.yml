@@ -1,0 +1,281 @@
+# Reusable CI for Rust workspaces. A Linux job runs `cargo fmt --check`, clippy
+# with `-D warnings`, and tests through `cargo nextest`. Windows and macOS run
+# the tests on a push to the default branch, on schedule or workflow_dispatch,
+# and on pull requests only when the caller opts in with `platforms-on-pr` or
+# the diff touches one of the `platform-paths` globs. A separate `cargo shear`
+# job fails on unused dependencies. Only a push to main saves the cache; every
+# other run restores and never saves.
+#
+# The cache key is shared across the jobs (`add-job-id-key: false`) and carries
+# the runner OS, the runner architecture and the rustc version, so Linux,
+# Windows and macOS never collide.
+name: Rust CI
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Directory that contains the Cargo workspace.
+        required: false
+        type: string
+        default: .
+      toolchain:
+        description: Rust toolchain to install. Empty lets rustup pick the toolchain from the repository's rust-toolchain.toml.
+        required: false
+        type: string
+        default: ''
+      platforms-on-pr:
+        description: When true, pull requests also run the Windows and macOS test jobs.
+        required: false
+        type: boolean
+        default: false
+      platform-paths:
+        description: Newline-separated globs whose changes on a pull request run the Windows and macOS test jobs even when platforms-on-pr is false.
+        required: false
+        type: string
+        default: ''
+      nextest:
+        description: When true, run tests through cargo nextest instead of cargo test.
+        required: false
+        type: boolean
+        default: true
+      shear:
+        description: When true, run cargo shear and fail on unused dependencies.
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: '0'
+  CARGO_TERM_COLOR: always
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  CARGO_PROFILE_TEST_DEBUG: line-tables-only
+
+jobs:
+  changes:
+    name: Detect platform path changes
+    if: ${{ github.event_name == 'pull_request' && inputs.platform-paths != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      platforms: ${{ steps.filter.outputs.platforms }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Write the platform path filters
+        env:
+          PLATFORM_PATHS: ${{ inputs.platform-paths }}
+        run: |
+          set -euo pipefail
+
+          # One YAML list item per glob. A single-quoted YAML scalar doubles
+          # its single quotes, which is what the substitution does.
+          file="$RUNNER_TEMP/platform-paths.yml"
+          {
+            printf 'platforms:\n'
+            while IFS= read -r pattern; do
+              if [ -n "$pattern" ]; then
+                printf "  - '%s'\n" "${pattern//\'/\'\'}"
+              fi
+            done <<< "$PLATFORM_PATHS"
+          } > "$file"
+          cat "$file"
+
+      # An empty token makes paths-filter detect changes with git diff instead
+      # of the REST API, so contents: read is enough.
+      - name: Detect changes against the pull request base
+        id: filter
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          token: ''
+          filters: ${{ runner.temp }}/platform-paths.yml
+
+  linux:
+    name: Rust Lint and Test (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # An empty toolchain installs nothing: the runner's rustup resolves the
+      # repository's rust-toolchain.toml when cargo runs.
+      - name: Install the Rust toolchain
+        if: ${{ inputs.toolchain != '' }}
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: ${{ inputs.toolchain }}
+
+      - name: Restore the cargo cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: ${{ inputs.working-directory }}
+          shared-key: ci
+          add-job-id-key: 'false'
+          # Only main saves the cache; every other run restores and never saves.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Check formatting
+        working-directory: ${{ inputs.working-directory }}
+        run: cargo fmt --check
+
+      - name: Lint with clippy
+        working-directory: ${{ inputs.working-directory }}
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Install cargo nextest
+        if: ${{ inputs.nextest }}
+        uses: taiki-e/install-action@18101caa61cb89118e2ee749786f33c6d1f8a8cb # v2.90.9
+        with:
+          tool: cargo-nextest
+
+      - name: Test
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          NEXTEST: ${{ inputs.nextest }}
+        run: |
+          set -euo pipefail
+
+          if [ "$NEXTEST" = "true" ]; then
+            cargo nextest run --workspace --locked
+          else
+            cargo test --workspace --locked
+          fi
+
+  windows:
+    name: Rust Test (Windows)
+    needs: [changes]
+    # `!cancelled()` keeps the job's condition in charge when `changes` was
+    # skipped, which it is on every non-pull-request event.
+    if: >-
+      !cancelled() &&
+      (
+        github.event_name == 'schedule' ||
+        github.event_name == 'workflow_dispatch' ||
+        (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch) ||
+        (github.event_name == 'pull_request' && (inputs.platforms-on-pr || needs.changes.outputs.platforms == 'true'))
+      )
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install the Rust toolchain
+        if: ${{ inputs.toolchain != '' }}
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: ${{ inputs.toolchain }}
+
+      - name: Restore the cargo cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: ${{ inputs.working-directory }}
+          shared-key: ci
+          add-job-id-key: 'false'
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Install cargo nextest
+        if: ${{ inputs.nextest }}
+        uses: taiki-e/install-action@18101caa61cb89118e2ee749786f33c6d1f8a8cb # v2.90.9
+        with:
+          tool: cargo-nextest
+
+      - name: Test
+        working-directory: ${{ inputs.working-directory }}
+        shell: bash
+        env:
+          NEXTEST: ${{ inputs.nextest }}
+        run: |
+          set -euo pipefail
+
+          if [ "$NEXTEST" = "true" ]; then
+            cargo nextest run --workspace --locked
+          else
+            cargo test --workspace --locked
+          fi
+
+  macos:
+    name: Rust Test (macOS)
+    needs: [changes]
+    if: >-
+      !cancelled() &&
+      (
+        github.event_name == 'schedule' ||
+        github.event_name == 'workflow_dispatch' ||
+        (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch) ||
+        (github.event_name == 'pull_request' && (inputs.platforms-on-pr || needs.changes.outputs.platforms == 'true'))
+      )
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install the Rust toolchain
+        if: ${{ inputs.toolchain != '' }}
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: ${{ inputs.toolchain }}
+
+      - name: Restore the cargo cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: ${{ inputs.working-directory }}
+          shared-key: ci
+          add-job-id-key: 'false'
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Install cargo nextest
+        if: ${{ inputs.nextest }}
+        uses: taiki-e/install-action@18101caa61cb89118e2ee749786f33c6d1f8a8cb # v2.90.9
+        with:
+          tool: cargo-nextest
+
+      - name: Test
+        working-directory: ${{ inputs.working-directory }}
+        shell: bash
+        env:
+          NEXTEST: ${{ inputs.nextest }}
+        run: |
+          set -euo pipefail
+
+          if [ "$NEXTEST" = "true" ]; then
+            cargo nextest run --workspace --locked
+          else
+            cargo test --workspace --locked
+          fi
+
+  shear:
+    name: Rust Unused Dependencies
+    if: ${{ inputs.shear }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install the Rust toolchain
+        if: ${{ inputs.toolchain != '' }}
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: ${{ inputs.toolchain }}
+
+      - name: Restore the cargo cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: ${{ inputs.working-directory }}
+          shared-key: ci
+          add-job-id-key: 'false'
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Install cargo shear
+        uses: taiki-e/install-action@18101caa61cb89118e2ee749786f33c6d1f8a8cb # v2.90.9
+        with:
+          tool: cargo-shear
+
+      - name: Find unused dependencies
+        working-directory: ${{ inputs.working-directory }}
+        run: cargo shear
