@@ -31,6 +31,7 @@ repositories should call released tags instead of branches.
 | `python-ci.yml` | Python Ruff, typecheck, and test workflow with overrideable commands. |
 | `nix-ci.yml` | Nix formatter, Statix, Deadnix, flake check, and optional validation. |
 | `jvm-ci.yml` | Gradle static lint/test workflow that fails Gradle warnings and deprecations. |
+| `rust-ci.yml` | Rust fmt check, clippy with `-D warnings`, nextest tests, Windows and macOS tests gated to the default branch or platform paths, and a `cargo shear` unused-dependency job. |
 | `retrigger-missing-checks.yml` | Reopens open pull requests whose head commit never got a required status check, once per commit, so "Expected — Waiting for status to be reported" cannot last. |
 | `quarantine-check.yml` | Fails the build on a quarantined test whose quarantine has expired, names no issue, or lasts more than 14 days. The marker is `quarantine: <issue-url> until YYYY-MM-DD`, in the reason of whatever skips the test. |
 | `pr-title-check.yml` | Fails a pull request whose title or commits are not Conventional Commits, or whose body or commits credit a coding agent (a Co-Authored-By trailer, a "generated with" banner, or a session link). |
@@ -179,6 +180,10 @@ their Pyright invocation.
 `nix-ci.yml` checks formatting with Alejandra by default, auto-switches to
 `nixpkgs-fmt --check` when the flake or treefmt config references it, then runs
 `statix check`, `deadnix --fail`, and `nix flake check`.
+
+`rust-ci.yml` runs clippy with `-- -D warnings` on every run, and keeps
+incremental compilation and full debuginfo off the builders through the
+`CARGO_*` environment it sets for every job.
 
 `jvm-ci.yml` appends `--warning-mode=fail` to both lint and test Gradle
 invocations so Gradle warnings and deprecations fail CI. The default
