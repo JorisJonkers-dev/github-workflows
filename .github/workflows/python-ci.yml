@@ -38,13 +38,13 @@ on:
         type: string
         default: .
       require-package-proxy:
-        description: When true, a missing PACKAGES_PROXY_TOKEN fails the job. Empty or false only warns.
+        description: Ignored. The packages proxy is gone; kept so callers that still pass it keep working.
         required: false
         type: boolean
         default: false
     secrets:
       PACKAGES_PROXY_TOKEN:
-        description: Packages proxy API token. When set, pip and uv resolve packages through the proxy.
+        description: Ignored. The packages proxy is gone; kept so callers that still pass it keep working.
         required: false
 
 permissions:
@@ -68,14 +68,6 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: ${{ inputs.python-version }}
-
-      - uses: ./.github-workflows/actions/setup-package-proxy
-        with:
-          token: ${{ secrets.PACKAGES_PROXY_TOKEN }}
-          require-package-proxy: ${{ inputs.require-package-proxy }}
-          go: 'false'
-          node: 'false'
-          cargo: 'false'
 
       - name: Install dependencies
         if: ${{ inputs.install-command != '' }}
