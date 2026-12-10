@@ -58,6 +58,12 @@ name: 'Add to Project'
       'PROJECT_AUTOMATION_TOKEN':
         'description': 'Fallback token with organization Project write permission.'
         'required': false
+      # Unused: boarding installs nothing. Callers pass it with every other
+      # secret, and a secret the called workflow does not declare fails the
+      # run at startup, before any job.
+      'PACKAGES_PROXY_TOKEN':
+        'description': 'Accepted and unused; boarding installs no packages.'
+        'required': false
 
 'permissions':
   'contents': 'read'
