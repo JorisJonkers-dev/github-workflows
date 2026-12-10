@@ -64,39 +64,15 @@ jobs:
       packages-token: ${{ secrets.GITHUB_TOKEN }}
 ```
 
-## Packages Proxy Token
+## Packages Proxy (Removed)
 
-Every reusable workflow that installs packages takes the proxy token as the
-`PACKAGES_PROXY_TOKEN` secret. A caller adds exactly one of these lines to the
-job that calls the workflow, under `uses:`:
-
-```yaml
-secrets: inherit
-```
-
-or
-
-```yaml
-secrets: { PACKAGES_PROXY_TOKEN: ${{ secrets.PACKAGES_PROXY_TOKEN }} }
-```
-
-Without the secret the job logs a warning and installs packages directly. A
-caller that also sets `require-package-proxy: true` makes an empty token fail
-the job instead. A pull request from a fork never receives secrets, so it only
-warns. Composite actions take the same token as `packages-proxy-token`.
-
-`container-publish.yml`, `docker-image-ci.yml` and `crac-train.yml` also pull
-base images through the proxy when the secret is set: the build logs in to
-`packages.jorisjonkers.dev` as the user `packages` and names the proxy a
-BuildKit mirror of `docker.io`, `ghcr.io`, `gcr.io` and `quay.io`. BuildKit
-falls back to the registry itself when the mirror cannot serve an image, so
-the estate's own private `ghcr.io/jorisjonkers-dev/*` images still pull from
-GHCR. Without the secret nothing changes: no login, no mirror.
-
-`container-publish.yml` renamed its secret in this release from
-`packages-proxy-token` (v0.44.0 callers) to `PACKAGES_PROXY_TOKEN`. The old name
-still works as a deprecated alias: a caller that passes only `packages-proxy-token`
-keeps working, and the new name takes precedence when both are passed.
+The packages proxy is gone: every workflow and action installs from the public
+registries, and each repository's own package manager config holds the 7-day
+release age. The `PACKAGES_PROXY_TOKEN` and `packages-proxy-token` secrets, the
+`require-package-proxy` and `package-proxy-guard` inputs and the
+`setup-package-proxy` action are still accepted so that callers keep working at
+`@v1`, but they do nothing. Drop them from callers; a later major release
+removes them.
 
 ## Agent Attribution Guard
 
@@ -123,48 +99,6 @@ The identities, automation, AI names and provider domains live in
 `data/attribution-identities.json`. The override label does not skip this job.
 The guard reads the title and body when the pull request event fires, so add
 `edited` to the caller's `pull_request` types to re-run it when either changes.
-
-## Package Proxy Guard
-
-`repository-hygiene-guard.yml` runs `scripts/package_proxy_guard.py` over the
-caller's checkout. It reports six rules:
-
-- `uncovered-install`: an installer (npm, pnpm or yarn install or ci, pip
-  install, uv sync or pip, cargo build, fetch or install, go mod download, tidy,
-  build, test or install, gradle, `./gradlew`, mvn or `./mvnw`, or a task runner
-  that installs: `task install`, `mise run install`, `mise install`) that runs in a
-  job before any step sets up the proxy. A covering step is
-  `setup-package-proxy`, `setup-java-gradle` or `setup-node` given its token, or
-  a run step that writes the proxy netrc or sets the proxy index variables. Only
-  step order counts; the guard does not evaluate `if:` conditions, so a covering
-  step that is conditionally skipped still counts.
-- `reusable-without-token`: a job that calls a reusable workflow must pass the
-  proxy token. It passes only when it calls a `JorisJonkers-dev/github-workflows`
-  workflow with `secrets: inherit` or `PACKAGES_PROXY_TOKEN`. A shared workflow
-  called with only `packages-token` is reported, as is any other reusable call.
-- `dockerfile-netrc`: a `RUN` that installs go, pip or uv packages without the
-  `--mount=type=secret,id=packages-netrc` mount, or npm, pnpm or yarn packages
-  without the `--mount=type=secret,id=packages-npmrc` mount. It also reports a
-  `RUN` whose stage does not declare the build arg its index needs (`GOPROXY`,
-  `PIP_INDEX_URL`, `UV_DEFAULT_INDEX`). A `FROM` starts a new stage, so an `ARG`
-  does not carry across stages. Cargo and Gradle or Maven `RUN`s need no mount.
-- `npmrc-registry`: a committed `.npmrc` whose `registry=` is not
-  `https://packages.jorisjonkers.dev/npm/`.
-- `gradle-repository`: a Gradle build file that names a third-party Maven
-  repository URL. `mavenCentral()`, `gradlePluginPortal()` and `google()` are
-  allowed.
-- `allowlist`: an entry in the allowlist has no reason.
-
-Out of scope: OS packages (`apt`, `apk`). Installers are matched by text on
-`run:` lines, so an installer inside a script file is not seen.
-
-The input `package-proxy-guard` selects the mode. `report` (the default) prints
-the findings and passes. `enforce` fails the job. A repository migrates in
-report mode first, then opts in to `enforce`. If the pinned release of this
-repository has no guard script yet, the guard step is skipped with a notice.
-
-Exceptions go in `.github/package-proxy-allow.txt`, one per line: a path glob,
-then a reason. An entry without a reason is itself a finding.
 
 ## Zero-Warning Gates
 

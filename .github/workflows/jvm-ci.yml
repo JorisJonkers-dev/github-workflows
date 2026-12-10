@@ -44,7 +44,7 @@ on:
         type: string
         default: ''
       require-package-proxy:
-        description: When true, a missing PACKAGES_PROXY_TOKEN fails the job. Empty or false only warns.
+        description: Ignored. The packages proxy is gone; kept so callers that still pass it keep working.
         required: false
         type: boolean
         default: false
@@ -53,7 +53,7 @@ on:
         description: GitHub Packages token passed to Gradle as GITHUB_TOKEN.
         required: false
       PACKAGES_PROXY_TOKEN:
-        description: Packages proxy API token passed to the setup-java-gradle action.
+        description: Ignored. The packages proxy is gone; kept so callers that still pass it keep working.
         required: false
 
 permissions:
@@ -79,8 +79,6 @@ jobs:
           java-distribution: ${{ inputs.java-distribution }}
           java-version: ${{ inputs.java-version }}
           github-packages-token: ${{ inputs.packages-token || secrets.packages-token }}
-          packages-proxy-token: ${{ secrets.PACKAGES_PROXY_TOKEN }}
-          require-package-proxy: ${{ inputs.require-package-proxy }}
 
       - name: Run lint checks
         working-directory: ${{ inputs.working-directory }}
@@ -105,8 +103,6 @@ jobs:
           java-distribution: ${{ inputs.java-distribution }}
           java-version: ${{ inputs.java-version }}
           github-packages-token: ${{ inputs.packages-token || secrets.packages-token }}
-          packages-proxy-token: ${{ secrets.PACKAGES_PROXY_TOKEN }}
-          require-package-proxy: ${{ inputs.require-package-proxy }}
 
       - name: Run tests
         working-directory: ${{ inputs.working-directory }}

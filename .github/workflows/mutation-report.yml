@@ -27,12 +27,12 @@ on:
         type: string
         default: v0.6.0
       require-package-proxy:
-        description: When true, a missing PACKAGES_PROXY_TOKEN fails the job. Empty or false only warns.
+        description: Ignored. The packages proxy is gone; kept so callers that still pass it keep working.
         type: boolean
         default: false
     secrets:
       PACKAGES_PROXY_TOKEN:
-        description: Packages proxy API token. When set, Go and npm resolve packages through the proxy.
+        description: Ignored. The packages proxy is gone; kept so callers that still pass it keep working.
         required: false
 
 permissions:
@@ -63,12 +63,6 @@ jobs:
       - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
           cache_save: false
-      - uses: ./.github-workflows/actions/setup-package-proxy
-        with:
-          token: ${{ secrets.PACKAGES_PROXY_TOKEN }}
-          require-package-proxy: ${{ inputs.require-package-proxy }}
-          python: 'false'
-          cargo: 'false'
 
       - name: Mutate the changed Go
         id: go

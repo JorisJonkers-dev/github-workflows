@@ -28,13 +28,13 @@ on:
         required: false
         default: ''
       require-package-proxy:
-        description: When true, a missing PACKAGES_PROXY_TOKEN fails the job. Empty or false only warns.
+        description: Ignored. The packages proxy is gone; kept so callers that still pass it keep working.
         type: boolean
         required: false
         default: false
     secrets:
       PACKAGES_PROXY_TOKEN:
-        description: Packages proxy API token. When set, PyYAML installs through the proxy.
+        description: Ignored. The packages proxy is gone; kept so callers that still pass it keep working.
         required: false
     outputs:
       run:
@@ -68,8 +68,6 @@ jobs:
         id: buckets
         uses: ./.github-workflows/actions/path-buckets
         with:
-          packages-proxy-token: ${{ secrets.PACKAGES_PROXY_TOKEN }}
-          require-package-proxy: ${{ inputs.require-package-proxy }}
           config: ${{ inputs.config }}
           workflows: ${{ inputs.workflows }}
           job: changes

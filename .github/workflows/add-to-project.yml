@@ -62,7 +62,7 @@ name: 'Add to Project'
       # secret, and a secret the called workflow does not declare fails the
       # run at startup, before any job.
       'PACKAGES_PROXY_TOKEN':
-        'description': 'Accepted and unused; boarding installs no packages.'
+        'description': 'Ignored. The packages proxy is gone; kept so callers that still pass it keep working.'
         'required': false
 
 'permissions':

@@ -27,41 +27,17 @@ inputs:
     required: false
     default: ''
   packages-proxy-token:
-    description: Packages proxy API token. When set, Gradle resolves dependencies through the packages proxy instead of direct upstream repositories.
+    description: Ignored. The packages proxy is gone; kept so callers that still pass it keep working.
     required: false
     default: ''
   require-package-proxy:
-    description: When true, a missing packages-proxy-token fails the job. Empty or false only warns.
+    description: Ignored. The packages proxy is gone; kept so callers that still pass it keep working.
     required: false
     default: 'false'
 
 runs:
   using: composite
   steps:
-    - name: Check packages proxy token
-      shell: bash
-      env:
-        PACKAGES_PROXY_TOKEN: ${{ inputs.packages-proxy-token }}
-        REQUIRE_PACKAGE_PROXY: ${{ inputs.require-package-proxy }}
-        EVENT_NAME: ${{ github.event_name }}
-        HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-        BASE_REPO: ${{ github.repository }}
-      run: |
-        set -euo pipefail
-
-        if [ -n "$PACKAGES_PROXY_TOKEN" ]; then
-          exit 0
-        fi
-        if [ "$EVENT_NAME" = pull_request ] && [ "$HEAD_REPO" != "$BASE_REPO" ]; then
-          echo "::warning::PACKAGES_PROXY_TOKEN is not available to pull requests from forks; packages install without the proxy."
-          exit 0
-        fi
-        if [ "$REQUIRE_PACKAGE_PROXY" = true ]; then
-          echo "::error::PACKAGES_PROXY_TOKEN is not set and require-package-proxy is true. Pass the PACKAGES_PROXY_TOKEN secret: secrets: inherit, or the one-line form in README.md."
-          exit 1
-        fi
-        echo "::warning::PACKAGES_PROXY_TOKEN is not set; packages install without the proxy. Pass the secret, or set require-package-proxy to true to fail instead."
-
     - name: Configure GitHub Packages for Gradle
       if: ${{ inputs.github-packages-token != '' }}
       shell: bash
@@ -77,129 +53,6 @@ runs:
           printf 'GITHUB_ACTOR=%s\n' "$actor"
           printf 'GITHUB_TOKEN=%s\n' "$GITHUB_PACKAGES_TOKEN"
         } >> "$GITHUB_ENV"
-
-    - name: Configure packages proxy for Gradle
-      if: ${{ inputs.packages-proxy-token != '' }}
-      shell: bash
-      env:
-        PACKAGES_PROXY_TOKEN: ${{ inputs.packages-proxy-token }}
-      run: |
-        set -euo pipefail
-
-        # Mask before anything else; the token is then written to the
-        # environment for Gradle to read in later steps.
-        printf '::add-mask::%s\n' "$PACKAGES_PROXY_TOKEN"
-
-        printf 'PACKAGES_PROXY_TOKEN=%s\n' "$PACKAGES_PROXY_TOKEN" >> "$GITHUB_ENV"
-
-        init_dir="$HOME/.gradle/init.d"
-        mkdir -p "$init_dir"
-        cat > "$init_dir/packages-proxy.init.gradle.kts" <<'KTS'
-        // Route dependency resolution through the packages proxy. First-party GitHub
-        // Packages and local (file) repositories stay as they are; every other Maven
-        // repository keeps its place but has its URL rewritten to the proxy's
-        // equivalent, with the proxy's credentials. Nothing is added or removed, so
-        // repository order, the settings-versus-project choice and
-        // FAIL_ON_PROJECT_REPOS all behave as the build declared them.
-        val proxy = "https://packages.jorisjonkers.dev/maven/"
-
-        fun proxyUrlFor(url: java.net.URI): String? {
-            val host = url.host ?: return null
-            if (url.scheme == "file" || host == "maven.pkg.github.com" || host == "packages.jorisjonkers.dev") return null
-            val path = url.path ?: ""
-            return when {
-                host == "repo.spring.io" && path.startsWith("/milestone") -> proxy + "spring-milestone/"
-                host.endsWith("sonatype.org") || host == "central.sonatype.com" && path.contains("snapshots") -> proxy + "sonatype-snapshots/"
-                host == "maven.google.com" || host == "dl.google.com" -> proxy + "google-maven/"
-                else -> proxy // Maven Central, the Gradle Plugin Portal, and any other mirror of Central
-            }
-        }
-
-        fun RepositoryHandler.usePackagesProxy() {
-            all {
-                val repo = this as? MavenArtifactRepository ?: return@all
-                val target = runCatching { proxyUrlFor(repo.url) }.getOrNull() ?: return@all
-                repo.setUrl(target)
-                repo.credentials(HttpHeaderCredentials::class) {
-                    name = "Authorization"
-                    value = "Bearer " + System.getenv("PACKAGES_PROXY_TOKEN")
-                }
-                repo.authentication {
-                    create<HttpHeaderAuthentication>("header")
-                }
-            }
-        }
-
-        settingsEvaluated {
-            pluginManagement.repositories.usePackagesProxy()
-            dependencyResolutionManagement.repositories.usePackagesProxy()
-        }
-
-        beforeProject {
-            buildscript.repositories.usePackagesProxy()
-            repositories.usePackagesProxy()
-        }
-        KTS
-
-    - name: Configure Gradle wrapper credentials
-      if: ${{ inputs.packages-proxy-token != '' }}
-      shell: bash
-      env:
-        PACKAGES_PROXY_TOKEN: ${{ inputs.packages-proxy-token }}
-      run: |
-        set -euo pipefail
-
-        # The proxy serves Gradle distributions behind Basic auth; the wrapper
-        # reads its credentials from these system properties in the Gradle
-        # user home.
-        if [ -z "$PACKAGES_PROXY_TOKEN" ]; then
-          exit 0
-        fi
-        printf '::add-mask::%s\n' "$PACKAGES_PROXY_TOKEN"
-
-        gradle_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
-        props="$gradle_home/gradle.properties"
-        mkdir -p "$gradle_home"
-        umask 077
-        tmp="$(mktemp "$gradle_home/gradle.properties.XXXXXX")"
-        {
-          if [ -f "$props" ]; then
-            grep -Ev '^[[:space:]]*systemProp\.gradle\.wrapper(User|Password)[[:space:]]*[=:]' "$props" || true
-          fi
-          printf 'systemProp.gradle.wrapperUser=packages\n'
-          printf 'systemProp.gradle.wrapperPassword=%s\n' "$PACKAGES_PROXY_TOKEN"
-        } > "$tmp"
-        chmod 600 "$tmp"
-        mv "$tmp" "$props"
-
-    - name: Configure Gradle proxy retries
-      if: ${{ inputs.packages-proxy-token != '' }}
-      shell: bash
-      run: |
-        set -euo pipefail
-
-        # Gradle retries a failed repository request on its own; these raise the
-        # attempt counts and the timeouts so a short proxy edge restart is ridden
-        # out. The block matches the one setup-package-proxy writes, so either
-        # action replaces the other's copy instead of duplicating it.
-        gradle_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
-        mkdir -p "$gradle_home"
-        props="$gradle_home/gradle.properties"
-        touch "$props"
-        umask 077
-        {
-          awk '$0 == "# BEGIN packages-proxy" { skip = 1 } !skip { print } $0 == "# END packages-proxy" { skip = 0 }' "$props"
-          printf '# BEGIN packages-proxy\n'
-          printf 'systemProp.org.gradle.internal.http.connectionTimeout=60000\n'
-          printf 'systemProp.org.gradle.internal.http.socketTimeout=60000\n'
-          printf 'systemProp.org.gradle.internal.repository.max.tentatives=8\n'
-          printf 'systemProp.org.gradle.internal.repository.initial.backoff=1000\n'
-          printf 'systemProp.org.gradle.internal.network.retry.max.attempts=8\n'
-          printf 'systemProp.org.gradle.internal.network.retry.initial.backOff=1000\n'
-          printf '# END packages-proxy\n'
-        } > "$props.tmp"
-        chmod 600 "$props.tmp"
-        mv "$props.tmp" "$props"
 
     - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
       with:
