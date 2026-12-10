@@ -47,13 +47,14 @@ repositories should call released tags instead of branches.
 | `path-buckets.yml` | The `changes` job of a bucketed pipeline: its `run` output gates each job on the buckets a diff reaches. |
 | `repository-hygiene-guard.yml` | Block reintroduction of planning and scratch artifacts, and refuse pull requests that credit an AI agent. |
 | `add-to-project.yml` | Add opened/reopened issues and pull requests to the org Project. |
+| `renovate-relock.yml` | Locks a Renovate vulnerability fix that the repository's own 7-day Cargo or uv release age refuses, and takes the uv exemptions out again after 7 days. See [docs/renovate-relock.md](docs/renovate-relock.md). |
 
 ## Examples
 
 ```yaml
 jobs:
   node-ci:
-    uses: JorisJonkers-dev/github-workflows/.github/workflows/node-ci.yml@v0.7.3
+    uses: JorisJonkers-dev/github-workflows/.github/workflows/node-ci.yml@v1
     with:
       package-manager: pnpm
       test-command: pnpm test
@@ -188,7 +189,7 @@ those tasks must pass their own static-only lint command. The default
 ```yaml
 jobs:
   crac-train:
-    uses: JorisJonkers-dev/github-workflows/.github/workflows/crac-train.yml@v0.7.3
+    uses: JorisJonkers-dev/github-workflows/.github/workflows/crac-train.yml@v1
     with:
       service-matrix: >-
         [

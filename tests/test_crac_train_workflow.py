@@ -353,14 +353,14 @@ class MigrationReusableWorkflowSurfaceTest(unittest.TestCase):
         cls.setup_node = SETUP_NODE_ACTION.read_text(encoding="utf-8")
         cls.readme = README.read_text(encoding="utf-8")
 
-    def test_reusable_workflows_are_documented_at_current_tag(self) -> None:
+    def test_reusable_workflows_are_documented_at_the_major_tag(self) -> None:
         for workflow in [
             "node-ci.yml",
             "crac-train.yml",
         ]:
             self.assertTrue((ROOT / f".github/workflows/{workflow}").is_file())
             self.assertIn(
-                f"JorisJonkers-dev/github-workflows/.github/workflows/{workflow}@v0.7.3",
+                f"JorisJonkers-dev/github-workflows/.github/workflows/{workflow}@v1",
                 self.readme,
             )
 

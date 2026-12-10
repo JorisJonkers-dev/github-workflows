@@ -85,6 +85,7 @@ INSTALLING_WORKFLOWS = frozenset(
         "path-buckets.yml",
         "docker-image-ci.yml",
         "crac-train.yml",
+        "renovate-relock.yml",
     }
 )
 

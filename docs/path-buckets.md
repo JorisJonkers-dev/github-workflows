@@ -50,7 +50,7 @@ on:
 
 jobs:
   changes:
-    uses: JorisJonkers-dev/github-workflows/.github/workflows/path-buckets.yml@vX.Y.Z
+    uses: JorisJonkers-dev/github-workflows/.github/workflows/path-buckets.yml@v1
     with:
       workflows: .github/workflows/ci.yml
 
