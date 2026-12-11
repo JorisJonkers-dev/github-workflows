@@ -372,6 +372,18 @@ class RealPullRequests(unittest.TestCase):
         failures = check("chore(deps): update", body, [], POLICY, "renovate[bot]")
         self.assertEqual(len(failures), 2, failures)
 
+    def test_a_product_link_in_quoted_notes_passes_and_a_session_link_is_still_refused(self) -> None:
+        # Claude Code's own changelog names the product page; a session link is a credit wherever it is.
+        notes = "<details>\n- Fixed the Changes pane at claude.ai/code\n- see https://claude.com/claude-code\n</details>"
+        self.assertEqual(check("chore(deps): update", notes, [], POLICY, "renovate[bot]"), [])
+        session = "<details>\n- https://claude.ai/code/session_01ABC\n</details>"
+        failures = check("chore(deps): update", session, [], POLICY, "renovate[bot]")
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn("a Claude Code link", failures[0])
+        # Outside the quoted notes, and in a body a person wrote, any Claude Code link is refused.
+        for body, author in (("see claude.ai/code", "renovate[bot]"), (notes, "ExtraToast")):
+            self.assertTrue(check("chore(deps): update", body, [], POLICY, author), (body, author))
+
     def test_a_release_please_body_passes(self) -> None:
         body = (FIXTURES / "release-please-agent-kit-268.md").read_text(encoding="utf-8")
         bot = "jorisjonkers-dev-agents[bot] <290081373+jorisjonkers-dev-agents[bot]@users.noreply.github.com>"

@@ -17,7 +17,8 @@ title and body, and for every commit in the range:
 
 One exception: in a body authored by an allowed generator bot (Renovate, Dependabot), text inside
 <details> blocks is the upstream project's release notes, quoted verbatim, so the credit-phrase and
-banner checks skip it; trailers, addresses, links and the emoji are still checked there.
+banner checks skip it, and so does the Claude Code link check unless the link is to a session;
+trailers, addresses, session links and the emoji are still checked there.
 
 The identities, AI names and provider domains live in data/attribution-identities.json.
 
@@ -69,6 +70,8 @@ ROBOT = "\N{ROBOT FACE}"
 RENOVATE_CHECKBOX = re.compile(r"^\s*[-*]\s+\[[ xX]\]\s*<!--")
 EMAIL = re.compile(r"[a-z0-9._%+-]+@(?P<domain>[a-z0-9-]+(?:\.[a-z0-9-]+)+)", re.IGNORECASE)
 CLAUDE_CODE_LINK = re.compile(r"claude\.(?:ai|com)/(?:claude-)?code\b", re.IGNORECASE)
+# A link to one Claude Code session: a credit even inside quoted release notes.
+CLAUDE_SESSION_LINK = re.compile(r"claude\.(?:ai|com)/code/session_", re.IGNORECASE)
 # Names this long are matched inside a bot's name; shorter ones (gpt, pi) only as a whole part.
 SUBSTRING_LENGTH = 5
 
@@ -199,8 +202,9 @@ def credit_refusal(text: str, policy: Policy) -> str | None:
 
 
 def line_refusal(line: str, policy: Policy, credits: bool = True) -> str | None:
-    """Why a line of a commit message, title or body credits an AI, or None. credits=False skips the
-    credit-phrase and banner checks only, for quoted upstream release notes."""
+    """Why a line of a commit message, title or body credits an AI, or None. credits=False is for
+    quoted upstream release notes: it skips the credit-phrase and banner checks, and refuses only a
+    Claude Code session link, since Claude Code's own changelog names its product page."""
     co_author = CO_AUTHOR.match(line)
     if co_author:
         identity = IDENTITY.match(co_author.group(1).strip())
@@ -230,7 +234,9 @@ def line_refusal(line: str, policy: Policy, credits: bool = True) -> str | None:
     for email in EMAIL.finditer(line):
         if policy.is_provider_domain(email.group("domain")):
             return f"an AI provider's address <{email.group(0)}>"
-    if CLAUDE_CODE_LINK.search(line):
+    if CLAUDE_SESSION_LINK.search(line):
+        return "a Claude Code link"
+    if credits and CLAUDE_CODE_LINK.search(line):
         return "a Claude Code link"
     return None
 
@@ -242,7 +248,8 @@ def text_findings(text: str, policy: Policy, quoted_notes: bool = False) -> list
 
     quoted_notes is for a generator bot's body: what sits inside a <details> block is the upstream
     project's release notes, quoted verbatim ("written with a claude.ai connector's name"), so the
-    credit phrases are not checked there. Trailers, emails, links and the robot emoji still are."""
+    credit phrases are not checked there, nor a Claude Code link that is not a session link.
+    Trailers, emails, session links and the robot emoji still are."""
     findings = []
     depth = 0
     lines = text.splitlines()
